@@ -1,0 +1,53 @@
+{% extends 'core/base.html' %} {% block title %}客戶列表 -
+美容院管理{%endblock%} {% block content %}
+<div class="container mt-4">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h3>👥 客戶資料庫</h3>
+  </div>
+
+  <div class="card p-3 shadow-sm border-0">
+    <table class="table table-hover align-middle">
+      <thead class="table-light">
+        <tr>
+          <th>編號</th>
+          <th>姓名</th>
+          <th>電話</th>
+          <th>膚質</th>
+          <th>加入時間</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for customer in customers %}
+        <tr>
+          <td>
+            <span class="badge bg-secondary"
+              >{{ customer.customer_code|default:customer.id }}</span
+            >
+          </td>
+          <td>{{ customer.name }}</td>
+          <td>{{ customer.phone }}</td>
+          <td>
+            <span class="badge bg-info text-dark"
+              >{{ customer.get_skin_type_display|default:"未記錄" }}</span
+            >
+          </td>
+          <td>{{ customer.created_at|date:"Y-m-d" }}</td>
+          <td>
+            <a
+              href="{% url 'customer_detail' customer.id %}"
+              class="btn btn-sm btn-outline-primary"
+              >查看詳情</a
+            >
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="6" class="text-center text-muted">目前還沒有客戶資料</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

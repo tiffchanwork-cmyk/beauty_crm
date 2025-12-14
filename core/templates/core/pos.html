@@ -1,0 +1,410 @@
+{% extends 'core/base.html' %} {% block title %}POS 收銀台 -
+美容院管理{%endblock %} {% block extra_css %}
+<style>
+  .product-card {
+    cursor: pointer;
+    transition: 0.2s;
+  }
+  .product-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+  }
+  .cart-section {
+    background: white;
+    height: calc(100vh - 56px);
+    position: sticky;
+    top: 56px;
+    border-left: 1px solid #ddd;
+  }
+  .qty-input {
+    width: 60px;
+    text-align: center;
+  }
+  .price-input {
+    width: 80px;
+    text-align: right;
+  }
+  /* 讓折扣按鈕選中時更明顯 */
+  .btn-check:checked + .btn-outline-success {
+    background-color: #198754;
+    color: white;
+  }
+</style>
+{% endblock %} {% block content %}
+<div class="container-fluid px-4 mt-3">
+  {% if messages %} {% for message in messages %}
+  <div
+    class="alert alert-{{ message.tags|default:'success' }} alert-dismissible fade show"
+    role="alert"
+  >
+    <i class="fas fa-check-circle me-2"></i> {{ message }}
+    <button
+      type="button"
+      class="btn-close"
+      data-bs-dismiss="alert"
+      aria-label="Close"
+    ></button>
+  </div>
+  {% endfor %} {% endif %}
+</div>
+
+<div class="container-fluid">
+  <div class="row">
+    <div class="col-md-7 p-4">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3>💰 收銀台</h3>
+      </div>
+
+      <h5 class="mb-3 text-primary">💆 美容服務</h5>
+      <div class="row g-3 mb-4">
+        {% for service in services %}
+        <div class="col-md-4 col-lg-3">
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_item" />
+            <input type="hidden" name="item_type" value="service" />
+            <input type="hidden" name="item_id" value="{{ service.id }}" />
+            <button
+              type="submit"
+              class="card product-card h-100 w-100 text-start btn btn-light border"
+            >
+              <div class="card-body">
+                <h6 class="card-title fw-bold">{{ service.name }}</h6>
+                <p class="card-text text-danger mb-0">${{ service.price }}</p>
+                <small class="text-muted"
+                  >{{ service.duration_minutes }} 分鐘</small
+                >
+              </div>
+            </button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+
+      <h5 class="mb-3 text-success">📦 庫存商品</h5>
+      <div class="row g-3">
+        {% for product in products %}
+        <div class="col-md-4 col-lg-3">
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_item" />
+            <input type="hidden" name="item_type" value="product" />
+            <input type="hidden" name="item_id" value="{{ product.id }}" />
+            <button
+              type="submit"
+              class="card product-card h-100 w-100 text-start btn btn-light border"
+              {%
+              if
+              product.current_stock
+              <="0"
+              %}disabled{%
+              endif
+              %}
+            >
+              <div class="card-body">
+                <h6 class="card-title fw-bold">{{ product.name }}</h6>
+                <p class="card-text text-danger mb-0">${{ product.price }}</p>
+                <small class="text-muted"
+                  >庫存: {{ product.current_stock }}</small
+                >
+              </div>
+            </button>
+          </form>
+        </div>
+        {% empty %}
+        <p class="text-muted">目前沒有商品</p>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="col-md-5 cart-section p-4 d-flex flex-column">
+      <h4 class="mb-3">🛒 購物車</h4>
+
+      <form method="post" id="checkout-form" class="d-flex flex-column h-100">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="checkout" />
+
+        <div class="flex-grow-1 overflow-auto mb-3">
+          <table class="table table-sm align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>項目</th>
+                <th class="text-end">單價</th>
+                <th class="text-center">數量</th>
+                <th class="text-end">小計</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="cart-body">
+              {% for item in cart %}
+              <tr class="cart-item">
+                <td>
+                  {{ item.name }}
+                  <input
+                    type="hidden"
+                    name="item_type_list"
+                    value="{{ item.type }}"
+                  />
+                  <input
+                    type="hidden"
+                    name="item_id_list"
+                    value="{{ item.id }}"
+                  />
+                </td>
+                <td class="text-end">
+                  <input
+                    type="number"
+                    step="0.1"
+                    name="price_list"
+                    class="form-control form-control-sm price-input d-inline-block"
+                    value="{{ item.price }}"
+                  />
+                </td>
+                <td class="text-center">
+                  <input
+                    type="number"
+                    name="qty_list"
+                    class="form-control form-control-sm qty-input d-inline-block"
+                    value="{{ item.qty }}"
+                    min="1"
+                  />
+                </td>
+                <td class="text-end fw-bold row-total">${{ item.price }}</td>
+                <td class="text-end">
+                  <button
+                    type="button"
+                    class="btn btn-sm text-danger btn-remove"
+                    data-index="{{ forloop.counter0 }}"
+                  >
+                    ✕
+                  </button>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% if not cart %}
+          <p class="text-center text-muted mt-5">購物車是空的</p>
+          {% endif %}
+        </div>
+
+        <div class="border-top pt-3 bg-light p-3 rounded">
+          <div class="d-flex justify-content-between mb-2">
+            <span>小計：</span>
+            <span id="subtotal-display" class="fw-bold">$0.00</span>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="text-success"><i class="fas fa-tag"></i> 折扣：</span>
+
+            <div class="input-group input-group-sm" style="width: 180px">
+              <input
+                type="radio"
+                class="btn-check"
+                name="discount_type"
+                id="disc-fixed"
+                value="fixed"
+                checked
+                autocomplete="off"
+              />
+              <label class="btn btn-outline-success" for="disc-fixed">$</label>
+
+              <input
+                type="radio"
+                class="btn-check"
+                name="discount_type"
+                id="disc-percent"
+                value="percent"
+                autocomplete="off"
+              />
+              <label class="btn btn-outline-success" for="disc-percent"
+                >%</label
+              >
+
+              <input
+                type="number"
+                id="discount-raw"
+                class="form-control text-end"
+                value="0"
+                min="0"
+                step="0.1"
+              />
+            </div>
+
+            <input
+              type="hidden"
+              name="discount_amount"
+              id="discount-amount-hidden"
+              value="0"
+            />
+          </div>
+
+          <div
+            class="d-flex justify-content-between mb-3 border-top border-secondary pt-2"
+          >
+            <h5>總金額：</h5>
+            <h3 class="text-danger" id="final-total-display">$0.00</h3>
+          </div>
+
+          <div class="row g-2 mb-3">
+            <div class="col-6">
+              <label class="form-label small">客戶</label>
+              <select name="customer_id" class="form-select form-select-sm">
+                <option value="">-- 散客 --</option>
+                {% for c in customers %}
+                <option value="{{ c.id }}">{{ c.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6">
+              <label class="form-label small">員工</label>
+              <select
+                name="staff_id"
+                class="form-select form-select-sm"
+                required
+              >
+                <option value="" disabled selected>選擇...</option>
+                {% for s in staffs %}
+                <option value="{{ s.id }}">{{ s.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="d-grid gap-2">
+            <button
+              type="submit"
+              class="btn btn-success btn-lg"
+              {%
+              if
+              not
+              cart
+              %}disabled{%
+              endif
+              %}
+            >
+              確認結帳 (Checkout)
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <form method="post" class="mt-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="clear_cart" />
+        <button type="submit" class="btn btn-sm btn-outline-secondary w-100">
+          清空購物車
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 1. 移除項目功能 (發送 POST 請求)
+  function removeItem(index) {
+    const form = document.createElement("form");
+    form.method = "post";
+    form.style.display = "none";
+
+    const csrf = document.querySelector("[name=csrfmiddlewaretoken]").value;
+
+    const actionInput = document.createElement("input");
+    actionInput.name = "action";
+    actionInput.value = "remove_item";
+
+    const indexInput = document.createElement("input");
+    indexInput.name = "index";
+    indexInput.value = index;
+
+    const csrfInput = document.createElement("input");
+    csrfInput.name = "csrfmiddlewaretoken";
+    csrfInput.value = csrf;
+
+    form.appendChild(actionInput);
+    form.appendChild(indexInput);
+    form.appendChild(csrfInput);
+    document.body.appendChild(form);
+    form.submit();
+  }
+
+  // 2. 自動計算總金額 (含折扣邏輯)
+  function calculateTotal() {
+    let subtotal = 0;
+    const rows = document.querySelectorAll(".cart-item");
+
+    // 算小計
+    rows.forEach((row) => {
+      const price = parseFloat(row.querySelector(".price-input").value) || 0;
+      const qty = parseFloat(row.querySelector(".qty-input").value) || 0;
+      const rowTotal = price * qty;
+
+      row.querySelector(".row-total").textContent = "$" + rowTotal.toFixed(1);
+      subtotal += rowTotal;
+    });
+
+    // 算折扣：檢查哪一個按鈕被選中 ($ 還是 %)
+    const discountTypeEl = document.querySelector(
+      'input[name="discount_type"]:checked'
+    );
+    const discountType = discountTypeEl ? discountTypeEl.value : "fixed";
+
+    const discountRaw =
+      parseFloat(document.getElementById("discount-raw").value) || 0;
+    let actualDiscount = 0;
+
+    if (discountType === "percent") {
+      // 如果選 %，公式：總金額 x (趴數 / 100)
+      actualDiscount = subtotal * (discountRaw / 100);
+    } else {
+      // 如果選 $，直接就是那個數字
+      actualDiscount = discountRaw;
+    }
+
+    // 更新隱藏欄位 (讓後端知道要扣多少錢)
+    document.getElementById("discount-amount-hidden").value =
+      actualDiscount.toFixed(2);
+
+    // 算總結
+    let finalTotal = subtotal - actualDiscount;
+    if (finalTotal < 0) finalTotal = 0;
+
+    // 更新畫面顯示
+    const subtotalDisplay = document.getElementById("subtotal-display");
+    const finalTotalDisplay = document.getElementById("final-total-display");
+
+    if (subtotalDisplay)
+      subtotalDisplay.textContent = "$" + subtotal.toFixed(1);
+    if (finalTotalDisplay)
+      finalTotalDisplay.textContent = "$" + finalTotal.toFixed(1);
+  }
+
+  // 3. 初始化監聽器
+  document.addEventListener("DOMContentLoaded", function () {
+    // 綁定輸入框變化
+    const inputs = document.querySelectorAll(
+      ".price-input, .qty-input, #discount-raw"
+    );
+    inputs.forEach((input) => {
+      input.addEventListener("input", calculateTotal);
+    });
+
+    // 綁定折扣類型切換按鈕 ($ / %)
+    const radios = document.querySelectorAll('input[name="discount_type"]');
+    radios.forEach((radio) => {
+      radio.addEventListener("change", calculateTotal);
+    });
+
+    // 綁定移除按鈕 (點擊紅色 X)
+    const removeBtns = document.querySelectorAll(".btn-remove");
+    removeBtns.forEach((btn) => {
+      btn.addEventListener("click", function () {
+        const index = this.dataset.index;
+        removeItem(index); // 呼叫移除函式
+      });
+    });
+
+    calculateTotal();
+  });
+</script>
+{% endblock %}

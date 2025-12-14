@@ -1,0 +1,177 @@
+{% extends 'core/base.html' %} {% block title %}總覽儀表板 -
+美容院管理{%endblock %} {% block extra_css %}
+<style>
+  .stat-card {
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+    transition: 0.3s;
+  }
+  .stat-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
+  }
+  .icon-box {
+    width: 50px;
+    height: 50px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    font-size: 1.5rem;
+  }
+  .bg-revenue {
+    background-color: #e3f2fd;
+    color: #0d6efd;
+  }
+  .bg-appts {
+    background-color: #f3e5f5;
+    color: #9c27b0;
+  }
+  .bg-pending {
+    background-color: #fff3e0;
+    color: #ff9800;
+  }
+  .bg-stock {
+    background-color: #ffebee;
+    color: #f44336;
+  }
+</style>
+{% endblock %} {% block content %}
+<div class="container py-4">
+  <h3 class="mb-4">👋 早安，今日概況</h3>
+
+  <div class="row g-4 mb-5">
+    <div class="col-md-3">
+      <div class="card stat-card p-3">
+        <div class="d-flex align-items-center">
+          <div class="icon-box bg-revenue me-3">
+            <i class="fas fa-dollar-sign"></i>
+          </div>
+          <div>
+            <p class="text-muted mb-0">今日營收</p>
+            <h4 class="fw-bold mb-0">${{ today_revenue }}</h4>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card stat-card p-3">
+        <div class="d-flex align-items-center">
+          <div class="icon-box bg-appts me-3">
+            <i class="fas fa-calendar-check"></i>
+          </div>
+          <div>
+            <p class="text-muted mb-0">今日預約數</p>
+            <h4 class="fw-bold mb-0">{{ today_appt_count }} 位</h4>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card stat-card p-3">
+        <div class="d-flex align-items-center">
+          <div class="icon-box bg-pending me-3">
+            <i class="fas fa-clock"></i>
+          </div>
+          <div>
+            <p class="text-muted mb-0">待確認預約</p>
+            <h4 class="fw-bold mb-0">{{ pending_count }} 筆</h4>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="card stat-card p-3">
+        <div class="d-flex align-items-center">
+          <div class="icon-box bg-stock me-3">
+            <i class="fas fa-exclamation-triangle"></i>
+          </div>
+          <div>
+            <p class="text-muted mb-0">庫存拉警報</p>
+            <h4 class="fw-bold mb-0">{{ low_stock_count }} 項</h4>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-md-6">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3">
+          <h5 class="mb-0 text-warning">
+            <i class="fas fa-bell"></i> 待確認預約 (Pending)
+          </h5>
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>時間</th>
+                <th>客戶</th>
+                <th>服務</th>
+                <th>狀態</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for appt in pending_appts %}
+              <tr>
+                <td>{{ appt.start_datetime|date:"m/d H:i" }}</td>
+                <td>{{ appt.customer.name }}</td>
+                <td>{{ appt.service.name }}</td>
+                <td><span class="badge bg-warning text-dark">待確認</span></td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4" class="text-center py-3 text-muted">
+                  目前沒有待處理的預約
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-6">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white py-3">
+          <h5 class="mb-0 text-danger">
+            <i class="fas fa-boxes"></i> 補貨清單 (低於安全庫存)
+          </h5>
+        </div>
+        <div class="card-body p-0">
+          <table class="table table-hover mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>商品名稱</th>
+                <th>目前庫存</th>
+                <th>警示值</th>
+                <th>狀態</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for prod in low_stock_products %}
+              <tr>
+                <td>{{ prod.name }}</td>
+                <td class="fw-bold text-danger">{{ prod.current_stock }}</td>
+                <td>{{ prod.reorder_threshold }}</td>
+                <td><span class="badge bg-danger">請補貨</span></td>
+              </tr>
+              {% empty %}
+              <tr>
+                <td colspan="4" class="text-center py-3 text-muted">
+                  庫存狀況良好，無缺貨商品
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

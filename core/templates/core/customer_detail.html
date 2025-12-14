@@ -1,0 +1,256 @@
+{% extends 'core/base.html' %} {% block title %}{{ customer.name }}
+的檔案{%endblock %} {% block extra_css %}
+<style>
+  .photo-card img {
+    width: 100%;
+    height: 200px;
+    object-fit: cover;
+    border-radius: 5px;
+  }
+  .tag-before {
+    background-color: #ffc107;
+    color: #000;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+  }
+  .tag-after {
+    background-color: #198754;
+    color: #fff;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+  }
+  .order-badge {
+    font-size: 0.8rem;
+    background: #e9ecef;
+    color: #495057;
+    padding: 2px 6px;
+    border-radius: 4px;
+    margin-right: 4px;
+  }
+  /* 同意書列表樣式 */
+  .file-list-item {
+    transition: 0.2s;
+    border-left: 3px solid #0d6efd;
+  }
+  .file-list-item:hover {
+    background-color: #f8f9fa;
+  }
+</style>
+{% endblock %} {% block content %}
+<div class="container mt-3">
+  {% if messages %} {% for message in messages %}
+  <div
+    class="alert alert-{{ message.tags|default:'success' }} alert-dismissible fade show"
+  >
+    {{ message }}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  </div>
+  {% endfor %} {% endif %}
+</div>
+
+<div class="container my-4">
+  <a href="{% url 'customer_list' %}" class="btn btn-outline-secondary mb-3"
+    >← 返回列表</a
+  >
+
+  <div class="row">
+    <div class="col-md-4">
+      <div class="card p-3 mb-3 shadow-sm border-0">
+        <h4 class="mb-3">
+          {{ customer.name }}
+          <small class="text-muted fs-6"
+            >({{ customer.customer_code|default:'無編號' }})</small
+          >
+        </h4>
+        <p><strong>電話：</strong> {{ customer.phone }}</p>
+        <p>
+          <strong>膚質：</strong>
+          {{ customer.get_skin_type_display|default:"未設定" }}
+        </p>
+        <p><strong>備註：</strong> {{ customer.notes|default:"無" }}</p>
+      </div>
+
+      <div class="card p-3 mb-3 shadow-sm border-0">
+        <h5>📄 同意書 / 附件</h5>
+
+        <form
+          method="post"
+          enctype="multipart/form-data"
+          class="mb-3 border-bottom pb-3"
+        >
+          {% csrf_token %}
+          <div class="mb-2">
+            <label class="form-label text-muted small">文件標題</label>
+            <input
+              type="text"
+              name="consent_title"
+              class="form-control form-control-sm"
+              placeholder="例如：雷射同意書"
+              required
+            />
+          </div>
+          <div class="mb-2">
+            <label class="form-label text-muted small"
+              >選擇檔案 (PDF/JPG)</label
+            >
+            <input
+              type="file"
+              name="consent_file"
+              class="form-control form-control-sm"
+              required
+            />
+          </div>
+          <button type="submit" class="btn btn-sm btn-outline-primary w-100">
+            <i class="fas fa-upload"></i> 上傳文件
+          </button>
+        </form>
+
+        <div class="list-group list-group-flush">
+          {% for file in consents %}
+          <a
+            href="{{ file.file.url }}"
+            target="_blank"
+            class="list-group-item list-group-item-action file-list-item d-flex justify-content-between align-items-center px-2 py-2"
+          >
+            <div>
+              {% if file.is_image %}
+              <i class="fas fa-file-image text-success me-2"></i>
+              {% else %}
+              <i class="fas fa-file-pdf text-danger me-2"></i>
+              {% endif %} {{ file.title }}
+            </div>
+            <small class="text-muted">{{ file.uploaded_at|date:"m/d" }}</small>
+          </a>
+          {% empty %}
+          <p class="text-muted text-center small my-2">尚無文件檔案</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="card p-3 shadow-sm border-0">
+        <h5>📷 上傳對比照</h5>
+        <form method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <div class="mb-2">
+            <label class="form-label text-muted small">選擇照片</label>
+            <input
+              type="file"
+              name="photo"
+              class="form-control form-control-sm"
+              required
+            />
+          </div>
+          <div class="mb-2">
+            <label class="form-label text-muted small">標籤</label>
+            <select name="tag" class="form-select form-select-sm">
+              <option value="before">Before (使用前)</option>
+              <option value="after">After (使用後)</option>
+            </select>
+          </div>
+          <button type="submit" class="btn btn-sm btn-primary w-100">
+            上傳照片
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-md-8">
+      <h5 class="mb-3">🖼️ 前後對比圖</h5>
+      <div class="row g-3 mb-4">
+        {% for photo in photos %}
+        <div class="col-6 col-md-4">
+          <div class="card photo-card p-2 shadow-sm border-0">
+            <img src="{{ photo.photo.url }}" alt="customer photo" />
+            <div class="mt-2 text-center">
+              {% if photo.tag == 'before' %}
+              <span class="tag-before">Before</span>
+              {% else %}
+              <span class="tag-after">After</span>
+              {% endif %}
+              <small class="text-muted">{{ photo.taken_date }}</small>
+            </div>
+          </div>
+        </div>
+        {% empty %}
+        <p class="text-muted">尚未上傳照片</p>
+        {% endfor %}
+      </div>
+
+      <h5 class="mb-3">📅 預約記錄</h5>
+      <div class="card p-3 shadow-sm border-0 mb-4">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>服務</th>
+              <th>員工</th>
+              <th>狀態</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for appt in appointments %}
+            <tr>
+              <td>{{ appt.start_datetime|date:"Y-m-d H:i" }}</td>
+              <td>{{ appt.service.name }}</td>
+              <td>{{ appt.staff.name }}</td>
+              <td>
+                {% if appt.status == 'completed' %}
+                <span class="badge bg-success">完成</span>
+                {% elif appt.status == 'cancelled' %}
+                <span class="badge bg-secondary">取消</span>
+                {% else %}
+                <span class="badge bg-warning text-dark">待確認</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="4" class="text-muted text-center">無預約記錄</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      <h5 class="mb-3">💰 消費記錄 (訂單)</h5>
+      <div class="card p-3 shadow-sm border-0">
+        <table class="table table-sm align-middle">
+          <thead>
+            <tr>
+              <th>訂單號</th>
+              <th>日期</th>
+              <th>內容 (服務/產品)</th>
+              <th>經手人</th>
+              <th class="text-end">金額</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for order in orders %}
+            <tr>
+              <td>#{{ order.id }}</td>
+              <td>{{ order.created_at|date:"Y-m-d" }}</td>
+              <td>
+                {% for item in order.salesitem_set.all %}
+                <span class="order-badge">
+                  {% if item.service %} 💆 {{ item.service.name }} {% else %} 📦
+                  {{ item.product.name }} {% endif %} x{{ item.qty }}
+                </span>
+                {% endfor %}
+              </td>
+              <td>{{ order.staff.name }}</td>
+              <td class="text-end fw-bold">${{ order.total_amount }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="5" class="text-muted text-center">尚無消費記錄</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
